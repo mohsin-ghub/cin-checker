@@ -1,0 +1,28 @@
+{
+  "name": "cin-checker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "vitest run",
+    "test:watch": "vitest --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src bench",
+    "build": "vite build",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "bench": "node bench/validate.ts"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "oxlint": "^1",
+    "typescript": "~5.9.3",
+    "vite": "^8",
+    "vitest": "^4"
+  }
+}
