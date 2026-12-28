@@ -7,7 +7,9 @@
     "test": "vitest run",
     "test:watch": "vitest --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src bench",
+    "lint": "oxlint src bench e2e playwright.config.ts",
+    "test:e2e": "npm run build && playwright test",
+    "check:all": "npm run check && playwright test",
     "build": "vite build",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "bench": "node bench/validate.ts"
@@ -17,6 +19,8 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",

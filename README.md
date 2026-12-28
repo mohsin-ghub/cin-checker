@@ -20,7 +20,30 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Run `npm run check` for strict TypeScript, lint, Vitest and the production build. Use `npm run test:watch` during development or `npm run bench` for engine-only timings.
+Open the local address printed by Vite. Stop the dev server before reinstalling dependencies on Windows.
+
+## Verification
+
+After `npm ci`, install the Playwright browsers once and again after Playwright upgrades.
+
+```sh
+npx playwright install chromium firefox webkit
+npm run check:all
+```
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run Vitest engine and React rendering tests once |
+| `npm run test:watch` | Rerun Vitest tests while editing |
+| `npm run typecheck` | Check TypeScript, including browser tests |
+| `npm run lint` | Lint source, benchmark and tests |
+| `npm run build` | Build static assets in `dist/` |
+| `npm run check` | Type-check, lint, run Vitest and build |
+| `npm run test:e2e` | Build and run Playwright against the production assets |
+| `npm run check:all` | Run `check` and Playwright, building once |
+| `npm run bench` | Measure validation only in Node.js |
+
+Playwright starts and stops its own Vite preview. Leave port 4173 free. The shared tests cover Chromium, Firefox and WebKit, including axe scans. Keyboard clipboard tests and the 400-page traversal run in headless Chromium with browser clipboard permissions. Mobile emulation and automated accessibility checks cannot establish physical device or screen reader compatibility.
 
 ## How it works
 

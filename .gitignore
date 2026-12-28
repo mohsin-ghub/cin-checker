@@ -16,6 +16,8 @@ private/
 *.local
 tmp/
 reports/
+test-results/
+playwright-report/
 .DS_Store
 Thumbs.db
 .idea/

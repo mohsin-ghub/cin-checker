@@ -30,6 +30,18 @@ describe('Assignment', () => {
 
 describe('CIN', () => {
   test.each([
+    ['AN', 'Andaman and Nicobar Islands'], ['AP', 'Andhra Pradesh'], ['AR', 'Arunachal Pradesh'],
+    ['AS', 'Assam'], ['BR', 'Bihar'], ['CH', 'Chandigarh'], ['GA', 'Goa'], ['GJ', 'Gujarat'],
+    ['HP', 'Himachal Pradesh'], ['HR', 'Haryana'], ['JH', 'Jharkhand'], ['JK', 'Jammu and Kashmir'],
+    ['KL', 'Kerala'], ['ML', 'Meghalaya'], ['MN', 'Manipur'], ['MP', 'Madhya Pradesh'],
+    ['MZ', 'Mizoram'], ['NL', 'Nagaland'], ['PB', 'Punjab'], ['RJ', 'Rajasthan'], ['SK', 'Sikkim'],
+    ['TN', 'Tamil Nadu'], ['TR', 'Tripura'], ['UP', 'Uttar Pradesh'], ['WB', 'West Bengal'],
+  ])('decodes %s with a leading-zero serial', (code, jurisdiction) => {
+    expect(check(`U12345${code}2020PTC000001`)).toMatchObject({
+      status: 'valid', details: { jurisdictionCode: code, jurisdiction, registrationNumber: '000001' },
+    })
+  })
+  test.each([
     ['PTC', 'Private limited company'], ['OPC', 'One Person Company'],
     ['GOI', 'Central government company'], ['SGC', 'State government company'],
     ['NPL', 'Non-profit company (Section 8 or former Section 25)'],
@@ -166,6 +178,21 @@ describe('Batch', () => {
 })
 
 describe('Robustness', () => {
+  test.each(['987-654-3210', '123-4567', '9876543210', '123456789012345678901'])(
+    'numeric text %s does not imply an LLP', value => {
+      expect(check(value)).toMatchObject({
+        status: 'invalid', details: { entity: 'Unknown' }, errors: [expect.stringContaining('CIN or an LLPIN')],
+      })
+    })
+  test('paste mistakes are isolated and meaningful characters are preserved', () => {
+    const mistakes = ['AAA-1234;BBB-4567', 'abc@example.com', 'AA1-1234', 'AA\u00a0A-1234',
+      'AAA-12O4', 'AAA-1234,', 'AAA-1234💡', 'U12345MH2020GO1000001', 'AAA\u200b-1234']
+    const batch = validateBatch(['\t' + sample, ...mistakes, 'aaa-1234\t'].join('\r\n\n\n'))
+    expect(batch.summary).toEqual({ total: 11, valid: 2, invalid: 9, review: 0 })
+    expect(batch.results.slice(1, -1).map(row => row.original)).toEqual(mistakes)
+    expect(batch.results[1]?.errors).toEqual(['Enter one identifier per line.'])
+    expect(batch.results.at(-1)).toMatchObject({ line: 31, normalized: 'AAA-1234', status: 'valid' })
+  })
   test('punctuation does not mask independent issues in an aligned CIN', () => {
     const result = check('U12!45ZZ0000XYZ12B456')
     expect(result.errors).toContainEqual(expect.stringContaining('0000'))

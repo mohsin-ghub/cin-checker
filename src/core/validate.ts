@@ -44,8 +44,10 @@ function interpret(value: string, year: number, errors: string[], warnings: stri
   if (looksLikeCin) {
     if (value.length === 21) return readCin(value, year, errors, warnings)
     errors.push(`A CIN needs 21 characters. Found ${value.length}.`)
-  } else if (/^[A-Z0-9]{1,5}-/.test(value) || /^[A-Z]{3}[0-9]{3,5}$/.test(value) ||
-             /^[A-Z]{3}.[0-9]{4}$/.test(value)) {
+  } else if (/[A-Z]/.test(value) && (
+    /^[A-Z0-9]{1,5}-/.test(value) || /^[A-Z]{3}[0-9]{3,5}$/.test(value) ||
+    /^[A-Z]{3}.[0-9]{4}$/.test(value)
+  )) {
     return readLlpin(value, errors)
   } else {
     errors.push('Expected a 21-character CIN or an LLPIN such as AAA-1234.')

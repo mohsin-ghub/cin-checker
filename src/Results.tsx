@@ -44,13 +44,18 @@ function Row({ result }: { result: Result }) {
   </tbody>
 }
 
-export function Results({ batch }: { batch: { results: Result[], summary: Summary } }) {
+type ResultsProps = {
+  batch: { results: Result[], summary: Summary }
+  start: number
+  onPage: (start: number) => void
+}
+
+export function Results({ batch, start, onPage }: ResultsProps) {
   const { results, summary } = batch
-  const [start, setStart] = useState(0)
   const title = useRef<HTMLHeadingElement>(null)
   const end = Math.min(start + size, summary.total)
   function navigate(next: number) {
-    setStart(next)
+    onPage(next)
     title.current?.focus()
     title.current?.scrollIntoView({ block: 'start' })
   }

@@ -4,7 +4,7 @@ import { Results } from './Results'
 import { validateBatch } from './core/validate'
 
 function render(text: string) {
-  return renderToStaticMarkup(<Results batch={validateBatch(text, 2026)} />)
+  return renderToStaticMarkup(<Results batch={validateBatch(text, 2026)} start={0} onPage={() => {}} />)
 }
 
 test('renders the three outcomes, physical lines and actionable feedback', () => {
