@@ -15,6 +15,7 @@ export const jurisdictions: Labels = {
   OR: 'Odisha', PB: 'Punjab', PN: 'Maharashtra (Pune jurisdiction)',
   PY: 'Puducherry', RJ: 'Rajasthan', SK: 'Sikkim',
   TG: 'Telangana', TS: 'Telangana', TN: 'Tamil Nadu', TR: 'Tripura',
+  TZ: 'Tamil Nadu (Coimbatore jurisdiction)',
   UP: 'Uttar Pradesh', UR: 'Uttarakhand', WB: 'West Bengal',
 }
 

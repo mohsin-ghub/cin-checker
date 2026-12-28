@@ -63,6 +63,7 @@ describe('CIN', () => {
   })
   test.each([
     ['PN', 'Maharashtra (Pune jurisdiction)'], ['CT', 'Chhattisgarh'], ['TG', 'Telangana'],
+    ['TZ', 'Tamil Nadu (Coimbatore jurisdiction)'],
     ['TS', 'Telangana'], ['LH', 'Ladakh'], ['KA', 'Karnataka'], ['DL', 'Delhi'],
     ['OR', 'Odisha'], ['UR', 'Uttarakhand'], ['PY', 'Puducherry'], ['LD', 'Lakshadweep'],
     ['DD', 'Dadra and Nagar Haveli and Daman and Diu (Daman and Diu)'],

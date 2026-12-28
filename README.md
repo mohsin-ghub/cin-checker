@@ -1,54 +1,112 @@
 # CIN & LLPIN Checker
 
-Check Indian company and domestic LLP identifiers locally in the browser. Paste one per line and select **Check identifiers** or press Ctrl/Command + Enter. **Try sample** fills an empty input with examples.
+[![CI on main](https://github.com/mohsin-ghub/cin-checker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mohsin-ghub/cin-checker/actions/workflows/ci.yml)
 
-```text
-L17110MH1973PLC019786
-AAA-1234
-AAA1234
-U12345ZZ2020PTC123456
-```
+Check a mixed list of Indian company and partnership identifiers in the browser. Chartered accountants, lawyers and business owners can spot copying errors and read the details encoded in a Corporate Identity Number (CIN) or a domestic Limited Liability Partnership Identification Number (LLPIN).
 
-The first example encodes a listed public limited company in Maharashtra incorporated in 1973. The second is an LLPIN. The third is missing its hyphen. The last needs review because the jurisdiction is unrecognised.
+**A format match does not prove registration.** The checker cannot confirm issuance, current listing or operating status with the Ministry of Corporate Affairs (MCA).
+
+## Try a batch
+
+Paste one identifier per line and select **Check identifiers** or press **Ctrl/⌘ + Enter**. With the field empty, **Try sample** loads examples. Editing the input clears outdated results.
+
+| Input | Result | Interpretation |
+| --- | --- | --- |
+| `L17110MH1973PLC019786` | Valid format | Company · Listed · Maharashtra · 1973 · Public limited company |
+| `AAA-1234` | Valid format | LLP · State and year are absent. Listing and company type do not apply. |
+| `AAA1234` | Invalid format | Missing hyphen after the third letter. Expected `AAA-1234`. |
+| `U12345ZZ2020PTC123456` | Format valid — needs review | Unrecognised jurisdiction `ZZ` · Unlisted private limited company · 2020 |
+
+![Desktop results for a synthetic batch with valid, invalid and uncertain entries](docs/images/mixed-desktop.png)
+
+<details>
+<summary>See the same batch on mobile</summary>
+
+![Mobile layout with the details stacked under each identifier](docs/images/mixed-mobile.png)
+
+</details>
 
 ## Run locally
 
-Use Node.js 24 and npm.
+Use Node.js 24.x with npm 11 and Git. From a parent directory, run
 
 ```sh
+git clone https://github.com/mohsin-ghub/cin-checker.git
+cd cin-checker
 npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Stop the dev server before reinstalling dependencies on Windows.
+Open the address Vite prints. Stop the server with Ctrl+C. To preview a production build, run
+
+```sh
+npm run build
+npx vite preview
+```
+
+The build produces static files in `dist/` for hosting at the site root. No environment variables, API keys or route rewrites are required. Stop the preview before running browser tests.
+
+## Validation rules
+
+The checker skips blank lines, trims surrounding whitespace and uppercases ASCII letters. It preserves input order, duplicates, physical line numbers and leading zeros. Internal spaces, Unicode lookalikes and incorrect separators are never silently repaired.
+
+| CIN positions | Field | Expected value |
+| --- | --- | --- |
+| 1 | Listing | `L` listed or `U` unlisted |
+| 2–6 | Industry | Five digits |
+| 7–8 | Jurisdiction | Two letters |
+| 9–12 | Incorporation year | Four digits, from 0001 through the current year in India |
+| 13–15 | Company classification | Three letters |
+| 16–21 | Registration number | Six digits |
+
+A domestic LLPIN has three letters, a standard hyphen and four digits. Both formats use ASCII letters and digits. The LLPIN series and serial do not supply company details.
+
+- **Valid format** means all local checks passed.
+- **Invalid format** means a structural or year check failed. Independent errors appear together when fields still align. A definite error takes priority over any warning.
+- **Format valid — needs review** means only reference warnings remain. These cover unknown codes, provisional aliases and conflicting definitions such as `FLC`.
+
+Historical jurisdiction codes are preserved. Coverage is incomplete. See [reference tables, sources and policy decisions](REFERENCES.md).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[One entry per line] --> B[Normalize each nonblank line]
+    B --> C{Detect identifier}
+    C -->|CIN| D[Check company fields]
+    R[Local reference tables] --> D
+    C -->|LLPIN| E[Check series, hyphen and serial]
+    C -->|Unclear| F[Explain expected formats]
+    D --> G[Structured results and summary]
+    E --> G
+    F --> G
+    G --> H[Responsive results in React]
+```
+
+The checks use fixed field positions and local tables, so a backend and database would add no information. Identifiers stay in browser memory. The app neither sends them over the network nor stores a persistent history.
+
+- [src/core/](src/core/) contains the independent TypeScript engine, reference data, result types and tests. `validateBatch` accepts text and an optional reference year. It returns each line's original and normalized text, status, details, errors and warnings, plus totals for the batch.
+- [App.tsx](src/App.tsx) controls input and submission. [Results.tsx](src/Results.tsx) renders the summary and rows with React and React DOM. [CSS](src/style.css) stacks fields on narrow screens. Labels, keyboard controls, announced totals and text statuses support accessible use.
+- [e2e/](e2e/) exercises the built app. [bench/](bench/) measures the engine separately.
+
+Validation takes approximately linear time in the input size. Code lookups are direct and totals accumulate as each line is checked. The full batch stays in memory, but React renders only 25 results per page. Large pastes can still take time on the browser's main thread.
 
 ## Verification
 
-After `npm ci`, install the Playwright browsers once and again after Playwright upgrades.
+After `npm ci`, install the Playwright browsers once and again after Playwright upgrades. Leave port 4173 free for the test preview.
 
 ```sh
 npx playwright install chromium firefox webkit
 npm run check:all
+npm run bench
 ```
 
-| Command | Purpose |
-| --- | --- |
-| `npm test` | Run Vitest engine and React rendering tests once |
-| `npm run test:watch` | Rerun Vitest tests while editing |
-| `npm run typecheck` | Check TypeScript, including browser tests |
-| `npm run lint` | Lint source, benchmark and tests |
-| `npm run build` | Build static assets in `dist/` |
-| `npm run check` | Type-check, lint, run Vitest and build |
-| `npm run test:e2e` | Build and run Playwright against the production assets |
-| `npm run check:all` | Run `check` and Playwright, building once |
-| `npm run bench` | Measure validation only in Node.js |
+[CI](.github/workflows/ci.yml) runs on pushes to `main` and on manual dispatch. The same `check:all` command runs strict TypeScript checks, Oxlint, Vitest engine and React rendering tests, a single Vite build and Playwright tests against that build.
 
-Playwright starts and stops its own Vite preview. Leave port 4173 free. The shared tests cover Chromium, Firefox and WebKit, including axe scans. Keyboard clipboard tests and the 400-page traversal run in headless Chromium with browser clipboard permissions. Mobile emulation and automated accessibility checks cannot establish physical device or screen reader compatibility.
+Chromium, Firefox and WebKit cover validation, responsive layouts, keyboard interaction and automated axe accessibility scans. Chromium also checks clipboard editing regressions and traversal of a 10,000-entry batch. Emulation and automated scans cannot establish real-device or screen reader compatibility.
 
-## How it works
+The separate Node.js benchmark reports median validation times for mixed batches and one long malformed line. It excludes browser interaction and rendering. Timings depend on the machine.
 
-- [The TypeScript engine](src/core/validate.ts) preserves order, duplicates and physical line numbers, ignores blank lines and normalizes ASCII case and surrounding whitespace.
-- Company and LLP checks run separately. An error takes priority over a reference warning. A well-formed entry with an uncertain code needs review.
-- [The form](src/App.tsx) runs validation on request and removes stale results when edited. [Results](src/Results.tsx) uses the full batch summary and shows 25 rows at a time. CSS adapts the same rows for small screens.
+## AI collaboration
 
-Inputs are processed in memory without a registry lookup, analytics or persistent storage. Format checks cannot establish registration, current listing or operating status. See [reference sources and limitations](REFERENCES.md).
+AI assisted with research, implementation, testing and documentation. Genuine, unedited conversation exports are planned for [ai-chats/](ai-chats/) as part of the FileSure submission.
