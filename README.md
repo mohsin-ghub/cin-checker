@@ -1,12 +1,21 @@
 # CIN & LLPIN Checker
 
-**[Live Demo](https://cin-checker-ruby.vercel.app/)**
+**[Production demo on main](https://cin-checker-ruby.vercel.app/)**
 
 [![CI on main](https://github.com/mohsin-ghub/cin-checker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mohsin-ghub/cin-checker/actions/workflows/ci.yml)
 
 Check a mixed list of Indian company and partnership identifiers in the browser. Chartered accountants, lawyers and business owners can spot copying errors and read the details encoded in a Corporate Identity Number (CIN) or a domestic Limited Liability Partnership Identification Number (LLPIN).
 
 **A format match does not prove registration.** The checker cannot confirm issuance, current listing or operating status with the Ministry of Corporate Affairs (MCA).
+
+## Profiles and guide on this branch
+
+The production link and original screenshots below describe the main branch. Run this branch locally to review the enhancements.
+
+- Check one CIN or LLPIN to open its decoded profile automatically. With multiple entries, use **View details** on any valid or review row. **Hide details** closes that row. Invalid entries keep their error messages. The page size stays at 25.
+- **Copy CIN** and **Copy LLPIN** write the uppercase identifier, including leading zeros, to the system clipboard. Use HTTPS or localhost. If permission is unavailable, select the identifier and copy manually. The clipboard and any history it maintains are controlled by your device.
+- **Understanding CIN & LLPIN** works before and after checking. Select a tab or use Left, Right, Home and End while a tab has focus.
+- Profiles show the encoded fields and local interpretations only. The app makes zero record requests. It has no registry snapshot or record date. Names, addresses, registration status, actual ownership, exact incorporation dates and industry descriptions require separate evidence. An LLPIN supplies only the series and number. See [source assessment](REFERENCES.md#record-availability) for the limitations.
 
 ## Try a batch
 
@@ -103,9 +112,11 @@ npm run check:all
 npm run bench
 ```
 
-[CI](.github/workflows/ci.yml) runs on pushes to `main` and on manual dispatch. The same `check:all` command runs strict TypeScript checks, Oxlint, Vitest engine and React rendering tests, a single Vite build and Playwright tests against that build.
+[CI](.github/workflows/ci.yml) runs on pushes to `main` and `feature/company-profile-enhancements` and on manual dispatch. The same `check:all` command runs strict TypeScript checks, Oxlint, Vitest engine and React rendering tests, a single Vite build and Playwright tests against that build.
 
 Chromium, Firefox and WebKit cover validation, responsive layouts, keyboard interaction and automated axe accessibility scans. Chromium also checks clipboard editing regressions and traversal of a 10,000-entry batch. Emulation and automated scans cannot establish real-device or screen reader compatibility.
+
+Use `npm run check` for checks through the build or `npm run test:e2e` to rebuild and run just the browser suite. [Profile.tsx](src/Profile.tsx) presents validated data and handles per-row clipboard feedback. [Education.tsx](src/Education.tsx) reads shared labels. Tests include native Chromium clipboard reads on desktop and touch emulation, controlled permission failures, independent duplicate rows, tab navigation and axe checks. No additional configuration, account, API key or service is required.
 
 The separate Node.js benchmark reports median validation times for mixed batches and one long malformed line. It excludes browser interaction and rendering. Timings depend on the machine.
 
