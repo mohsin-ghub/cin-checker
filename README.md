@@ -77,19 +77,32 @@ The **Understanding CIN & LLPIN** guide is available before and after a check. S
 
 ```mermaid
 flowchart TD
-    A["Enter one or more CINs or LLPINs"] --> B["Clean input and detect duplicates"]
-    B --> C["Identify each entry as a CIN or LLPIN"]
-    C --> D{"Is the format valid?"}
-    D -->|Yes| E["Extract available information"]
-    D -->|No| F["Identify errors and suggest corrections"]
-    E --> G["Display results and summary"]
-    F --> G
+    A[User enters CIN or LLPIN] --> B[Check identifiers]
+    B --> C[Clean input and separate lines]
+    C --> D{Duplicate entry?}
+    D -->|Yes| E[Show original line number]
+    D -->|No| F{Identify format}
+    F -->|CIN| G[Validate CIN]
+    F -->|LLPIN| H[Validate LLPIN]
+    F -->|Unknown| I[Show correction message]
+    G --> J{Valid format?}
+    H --> J
+    J -->|Yes| K[Extract available information]
+    J -->|No| I
+    K --> L[Check reference codes for CINs]
+    L --> M[Display results and summary]
+    E --> M
+    I --> M
 ```
 
-- [Validation](src/core/validate.ts) runs entirely in your browser. No backend, database or external API is required.
-- The checker trims extra spaces at the start and end of each line and ignores letter case. Each duplicate keeps its original line number and points to the first match.
-- [Reference tables](src/core/reference.ts) translate CIN codes into details such as the state and company type. Unrecognized codes can trigger **Needs review** even when the format is valid.
-- Invalid entries show what to fix and where. For example, `AAA1234` needs a hyphen after the first three letters.
+All [processing](src/core/validate.ts) happens locally in your browser. No backend, database or external API is required.
+
+The checker skips blank lines, trims surrounding spaces and ignores letter case when comparing identifiers. For CINs, it uses [reference tables](src/core/reference.ts) to interpret state and company classification codes. For LLPINs, it reads the series and sequence number.
+
+- **Valid** means the identifier passed all local checks.
+- **Invalid** means a format or year check failed. The message explains what to correct on that line.
+- **Needs review** means the format passed, but a CIN code is unknown, provisional or disputed.
+- **Duplicate** means the identifier appeared earlier. It keeps its validation details and line number and points to the first occurrence.
 
 ## Privacy and limits
 
