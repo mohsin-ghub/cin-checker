@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { validateBatch } from './core/validate'
 import { Icon } from './Icon'
+import { Education } from './Education'
 import { Results } from './Results'
 
 const sample = ['L17110MH1973PLC019786', 'AAA-1234', 'U72900KA2020PTC123456',
@@ -69,11 +70,11 @@ export function App() {
         <small><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd> to check</small>
       </div>
       <div className="scope"><Icon name="lock" />
-        <p>Checked locally in your browser. Registration is not verified against MCA records.</p>
+        <p>This tool checks formats and encoded information in your browser. It does not verify registration with MCA.</p>
       </div>
     </form>
     <div role="status" className="sr">{summary && summary.total > 0 &&
-      `${summary.total} checked. ${summary.valid} valid, ${summary.invalid} invalid, ${summary.review} need review.`}</div>
+      `${summary.total} checked. ${summary.valid} valid, ${summary.invalid} invalid, ${summary.review} need review, ${summary.duplicates} duplicates.`}</div>
     {batch && batch.summary.total > 0 ? <Results batch={batch} start={start} onPage={setStart} /> :
       <section className="guide" aria-label="Identifier formats">
         <div><Icon name="company" /><div><h2>CIN <span>21 characters</span></h2>
@@ -81,5 +82,6 @@ export function App() {
         <div><Icon name="partners" /><div><h2>LLPIN <span>8 characters</span></h2>
           <p>Limited Liability Partnership Identification Number</p><code>AAA-1234</code></div></div>
       </section>}
+    <Education />
   </main>
 }

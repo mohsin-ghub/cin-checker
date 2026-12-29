@@ -24,3 +24,6 @@ for (const count of [1, 10, 100, 1000, 10000]) {
   measure(String(count), input, Math.ceil(10000 / count))
 }
 measure('100k malformed', 'x'.repeat(100000), 20)
+
+measure('10000 repeated', 'AAA-1234\n'.repeat(10000), 1)
+measure('10000 distinct', Array.from({ length: 10000 }, (_, i) => 'AAA-' + String(i).padStart(4, '0')).join('\n'), 1)
