@@ -183,3 +183,104 @@ test('WCAG A and AA automated checks on desktop and mobile', async ({ page }) =>
     }
   }
 })
+
+const profileCin = 'L85110KA1981PLC013115'
+
+test('guide works before checking and retains keyboard focus and shared meanings', async ({ page }) => {
+  const first = page.getByRole('tab', { name: 'CIN' })
+  const second = page.getByRole('tab', { name: 'LLPIN' })
+  const panel = page.getByRole('tabpanel')
+  await expect(panel).toHaveAccessibleName('CIN')
+  await expect(panel.locator('li code')).toHaveText(['L','85110','KA','1981','PLC','013115'])
+  await expect(panel).toContainText('Public limited company')
+  await first.press('ArrowRight')
+  await expect(second).toBeFocused()
+  await expect(second).toHaveCSS('outline-style', 'solid')
+  await expect(panel).toHaveAccessibleName('LLPIN')
+  await expect(panel.locator('li code')).toHaveText(['AAA','-','1234'])
+  await second.press('ArrowLeft')
+  await expect(first).toBeFocused()
+  await first.press('End')
+  await expect(second).toHaveAttribute('aria-selected', 'true')
+  await second.press('Home')
+  await first.press('Tab')
+  await expect(panel).toBeFocused()
+})
+
+test('single profiles copy only the normalized value and announce failure safely', async ({ page }) => {
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
+    value: { writeText: async (text: string) => { document.title = text } } }))
+  for (const [id, kind, action] of [[profileCin, 'Company', 'CIN'], ['BCD-0001', 'LLP', 'LLPIN']] as const) {
+    await submit(page, ' ' + id.toLowerCase() + ' ')
+    await expect(page.getByRole('heading', { name: kind + ' details' })).toBeVisible()
+    await expect(rows(page)).toContainText('Registration status unverified')
+    await expect(rows(page)).not.toContainText('Active')
+    const button = rows(page).getByRole('button')
+    await expect(button).toHaveAccessibleName(new RegExp('Copy ' + action))
+    await button.press('Enter')
+    await expect(button).toHaveText(/Copied/)
+    await expect(page).toHaveTitle(id)
+    await expect(button).toHaveText(/Copy /)
+  }
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await rows(page).getByRole('button').click()
+  await expect(rows(page)).toContainText('copy manually')
+  await expect(rows(page)).not.toContainText('Copied')
+  await expect(rows(page).locator('bdi')).toHaveText('BCD-0001')
+  await input(page).fill('AAA1234')
+  await expect(page.getByRole('heading', { name: 'LLP details' })).toHaveCount(0)
+  await check(page).click()
+  await expect(rows(page).getByRole('button')).toHaveCount(0)
+})
+
+test('independent expansion and copy feedback on duplicate rows', async ({ page }) => {
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async () => {} } }))
+  await submit(page, [cin, cin, llp, profileCin].join('\n'))
+  const view = page.getByRole('button', { name: /View details/ })
+  await expect(view).toHaveCount(4)
+  await view.first().press('Space')
+  await view.last().click()
+  await expect(page.getByRole('heading', { name: 'Company details' })).toHaveCount(2)
+  await rows(page).nth(1).getByRole('button', { name: /Copy CIN/ }).click()
+  await expect(page.getByRole('button', { name: /Copied/ })).toHaveCount(1)
+  await expect(rows(page).first()).not.toContainText('Copied')
+  await page.getByRole('button', { name: /Hide details/ }).first().click()
+  await expect(rows(page).first()).not.toContainText('Registration number')
+  await expect(rows(page).last()).toContainText('013115')
+  await view.nth(2).click()
+  await expect(rows(page).nth(2)).toContainText('Numeric sequence')
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.getByRole('tabpanel')).toBeVisible()
+})
+
+test('profile and tab layouts fit mobile, landscape and desktop', async ({ page }) => {
+  await submit(page, 'U00001DD2000NPL000001')
+  for (const [width, height] of [[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],
+    [480,800],[481,800],[568,320],[768,1024],[1024,768],[1100,768],[1101,768],[1280,720],
+    [1366,768],[1440,900],[1920,1080]] as const) {
+    await page.setViewportSize({ width, height })
+    for (const name of ['LLPIN', 'CIN']) {
+      await page.getByRole('tab', { name }).click()
+      await expect(page.getByRole('tabpanel')).toHaveAccessibleName(name)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+        [...document.querySelectorAll('button, dd, li, h3, .idBar')].every(el =>
+          el.scrollWidth <= el.clientWidth + 1)), String(width)).toBe(true)
+    }
+  }
+})
+
+test('accessible single and expanded profiles with clipboard denial', async ({ page }) => {
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async () => { throw new Error('Denied') } } }))
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 750 })
+    await submit(page, width === 320 ? profileCin : cin + '\n' + llp)
+    if (width !== 320) await page.getByRole('button', { name: /View details/ }).last().click()
+    await page.getByRole('tab', { name: 'LLPIN' }).click()
+    await page.getByRole('button', { name: /Copy CIN/ }).click()
+    await expect(page.getByText(/Copy failed/)).toBeVisible()
+    const audit = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()
+    expect(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+  }
+})

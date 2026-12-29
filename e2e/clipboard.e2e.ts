@@ -15,6 +15,22 @@ for (const mobile of [false, true]) {
     test.use({ isMobile: mobile, hasTouch: mobile, viewport: mobile
       ? { width: 390, height: 844 } : { width: 1280, height: 720 } })
 
+    test('copy writes only the identifier and keeps the action in place', async ({ page }) => {
+      await page.goto('/')
+      for (const id of ['L85110KA1981PLC013115', 'ABC-0002']) {
+        await page.getByRole('textbox').fill(' ' + id.toLowerCase() + ' ')
+        await page.getByRole('button', { name: 'Check identifiers' }).click()
+        const button = page.getByRole('table').getByRole('button')
+        await button.scrollIntoViewIfNeeded()
+        const width = await button.evaluate(el => el.getBoundingClientRect().width)
+        if (mobile) await button.tap()
+        else await button.click()
+        await expect(button).toHaveAccessibleName(/Copied/)
+        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(id)
+        expect(await button.evaluate(el => el.getBoundingClientRect().width)).toBe(width)
+      }
+    })
+
     test('native paste preserves selection, newlines and undo history', async ({ page }) => {
       await page.goto('/')
       const field = page.getByRole('textbox')

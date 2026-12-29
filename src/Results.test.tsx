@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
+import { Education } from './Education'
+import { classifications } from './core/reference'
 import { Results } from './Results'
 import { validateBatch } from './core/validate'
 
@@ -30,4 +32,55 @@ test('the first page limits rows while the summary includes all entries', () => 
   expect(html).toContain('26 Valid')
   expect(html).toContain('1–25 of 26')
   expect(html).toContain('Next')
+})
+
+test('company profile preserves codes and separates registration from format', () => {
+  const html = render(' l85110ka1981plc013115 ')
+  for (const value of ['Company details', 'L85110KA1981PLC013115', 'Copy CIN', 'Valid format',
+    'Registration status unverified', 'Public limited company (PLC)', 'Karnataka (KA)',
+    '>85110<', '>013115<', 'local reference tables']) expect(html).toContain(value)
+  expect(html).not.toMatch(/government|Active|Infosys|health|snapshot|View details/i)
+})
+
+test.each(['GOI', 'SGC'])('government classification %s is limited to the encoded type', code => {
+  expect(render('U11111MH2000' + code + '000001')).toContain('government company (' + code + ')')
+})
+
+test('unknown labels retain raw codes with warnings', () => {
+  const html = render('U00000ZZ2000XYZ000000')
+  expect(html).toContain('needs review')
+  expect(html).toContain('>ZZ<')
+  expect(html).toContain('>XYZ<')
+  expect(html).not.toMatch(/undefined|government|Active/)
+})
+
+test('LLP profile only decodes the series and serial', () => {
+  const html = render('abc-0007')
+  for (const label of ['LLP details', 'Copy LLPIN', '>ABC<', '>0007<', 'Registration status unverified'])
+    expect(html).toContain(label)
+  expect(html).not.toMatch(/<dt>(Listing|Company|State|Industry|Incorporation)/)
+})
+
+test('invalid entries retain specific errors without offering a profile or copy', () => {
+  const html = render('AAA1234')
+  expect(html).toContain('Missing LLPIN hyphen')
+  expect(html).not.toMatch(/Copy|View details|LLP details/)
+})
+
+test('duplicates have separate actions and no eager profiles', () => {
+  const html = render('ABC-0001\nABC-0001')
+  expect(html.match(/View details/g)).toHaveLength(2)
+  expect(html.match(/>Copy LLPIN</g)).toHaveLength(2)
+  expect(html).not.toContain('LLP details')
+})
+
+test('guide examples validate and the code glossary shares the engine labels', () => {
+  const html = renderToStaticMarkup(<Education />)
+  for (const example of ['L85110KA1981PLC013115', 'AAA-1234']) {
+    expect(html).toContain(example)
+    expect(validateBatch(example).summary.valid).toBe(1)
+  }
+  for (const code of ['PLC', 'PTC', 'OPC', 'SGC', 'GOI']) {
+    expect(html).toContain(`<dt>${code}</dt><dd>${classifications[code]}</dd>`)
+  }
 })

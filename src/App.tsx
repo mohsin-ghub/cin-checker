@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { validateBatch } from './core/validate'
 import { Icon } from './Icon'
+import { Education } from './Education'
 import { Results } from './Results'
 
 const sample = ['L17110MH1973PLC019786', 'AAA-1234', 'U72900KA2020PTC123456',
@@ -81,5 +82,6 @@ export function App() {
         <div><Icon name="partners" /><div><h2>LLPIN <span>8 characters</span></h2>
           <p>Limited Liability Partnership Identification Number</p><code>AAA-1234</code></div></div>
       </section>}
+    <Education />
   </main>
 }
