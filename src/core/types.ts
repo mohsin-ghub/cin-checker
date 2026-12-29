@@ -28,10 +28,11 @@ export type Result = {
   original: string
   normalized: string
   line: number
+  duplicateOf?: number
   status: Status
   errors: string[]
   warnings: string[]
   details: Details
 }
 
-export type Summary = Record<Status | 'total', number>
+export type Summary = Record<Status | 'total' | 'duplicates', number>

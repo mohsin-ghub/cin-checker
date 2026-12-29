@@ -31,7 +31,7 @@ test('empty submission, sample, editing and clear', async ({ page }) => {
   await page.getByRole('button', { name: 'Try sample' }).click()
   await expect(page.getByText('Try sample')).toHaveCount(0)
   await check(page).click()
-  await expect(page.getByRole('status')).toContainText('5 checked. 3 valid, 1 invalid, 1 need review.')
+  await expect(page.getByRole('status')).toContainText('5 checked. 3 valid, 1 invalid, 1 need review, 0 duplicates.')
   await input(page).fill(cin)
   await expect(page.getByRole('table')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -46,17 +46,17 @@ test('empty submission, sample, editing and clear', async ({ page }) => {
 
 test('independent seven-line acceptance batch', async ({ page }) => {
   await submit(page, mixed.join('\n'))
-  await expect(page.getByRole('status')).toHaveText('7 checked. 3 valid, 3 invalid, 1 need review.')
-  await expect(page.locator('.counts span')).toHaveText(['7 Total checked', '3 Valid', '3 Invalid', '1 Needs review'])
+  await expect(page.getByRole('status')).toHaveText('7 checked. 3 valid, 3 invalid, 1 need review, 0 duplicates.')
+  await expect(page.locator('.counts span')).toHaveText(['7 Total checked', '3 Valid', '3 Invalid', '1 Needs review', '0 Duplicates'])
   await expect(rows(page)).toHaveCount(7)
   const expected = [
     ['Valid format', 'Company', 'Listed', 'Maharashtra', '1973', 'Public limited company'],
     ['Valid format', 'LLP', 'State and year aren’t encoded', 'don’t apply'],
     ['Valid format', 'Company', 'Unlisted', 'Karnataka', '2020', 'Private limited company'],
-    ['Invalid format', 'Missing LLPIN hyphen', 'Expected AAA-1234'],
-    ['Invalid format', 'Position 1', 'Industry code', 'year cannot be 0000', 'Registration number', '"ZZ"', '"XYZ"'],
-    ['Format valid — needs review', 'ZZ', 'Unrecognised jurisdiction', '2020', 'Private limited company'],
-    ['Invalid format', 'Unknown', 'Expected a 21-character CIN'],
+    ['Invalid format', 'Add a hyphen', 'Example: AAA-1234'],
+    ['Invalid format', 'must begin with L or U', 'industry code', 'year on line 5 cannot be 0000', 'registration number', 'state code ZZ', 'company type code XYZ'],
+    ['Format valid — needs review', 'ZZ', 'The state code ZZ', '2020', 'Private limited company'],
+    ['Invalid format', 'Unknown', 'Enter a 21-character CIN'],
   ]
   for (const [index, fields] of expected.entries()) {
     const row = rows(page).nth(index)
@@ -213,7 +213,7 @@ test('single profiles copy only the normalized value and announce failure safely
   for (const [id, kind, action] of [[profileCin, 'Company', 'CIN'], ['BCD-0001', 'LLP', 'LLPIN']] as const) {
     await submit(page, ' ' + id.toLowerCase() + ' ')
     await expect(page.getByRole('heading', { name: kind + ' details' })).toBeVisible()
-    await expect(rows(page)).toContainText('Registration status unverified')
+    await expect(rows(page)).not.toContainText(/unverified|registration status/i)
     await expect(rows(page)).not.toContainText('Active')
     const button = rows(page).getByRole('button')
     await expect(button).toHaveAccessibleName(new RegExp('Copy ' + action))
@@ -283,4 +283,89 @@ test('accessible single and expanded profiles with clipboard denial', async ({ p
     const audit = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()
     expect(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
   }
+})
+
+const acceptance = [cin, llp, cin, 'aaa-1234', 'U72900KA2020PTC123456', cin + '.',
+  'AAA_1234', 'U30007KA1996PT C019630', 'U12345ZZ2020PTC123456', 'AAA1234']
+
+test('ten-line acceptance shows exclusive counts, first lines and exact corrections', async ({ page }) => {
+  await submit(page, acceptance.join('\n'))
+  await expect(input(page)).toHaveValue(acceptance.join('\n'))
+  await expect(page.getByRole('status')).toHaveText('10 checked. 3 valid, 4 invalid, 1 need review, 2 duplicates.')
+  await expect(page.locator('.counts span')).toHaveText(['10 Total checked', '3 Valid', '4 Invalid', '1 Needs review', '2 Duplicates'])
+  await expect(rows(page)).toHaveCount(10)
+  await expect(page.locator('tbody .duplicate')).toHaveText(['Duplicate of line 1', 'Duplicate of line 2'])
+  await expect(page.locator('.badge.valid')).toHaveCount(5)
+  for (const i of [0, 1, 4]) {
+    await expect(rows(page).nth(i)).toContainText('Valid format')
+    await expect(rows(page).nth(i)).not.toContainText('Duplicate')
+  }
+  const corrections = [
+    'Remove the full stop (.) at the end of the identifier on line 6.',
+    'Replace the underscore (_) with a hyphen (-) on line 7.',
+    'Remove the extra space inside the identifier on line 8.',
+    'The state code ZZ on line 9 is not recognized. Please check it.',
+    'Add a hyphen after the first three letters on line 10. Example: AAA-1234.',
+  ]
+  await expect(page.locator('.messages p')).toHaveText(corrections)
+  for (const [i, correction] of corrections.entries()) {
+    const row = rows(page).nth(i + 5)
+    await expect(row.locator('[aria-describedby]')).toHaveAccessibleDescription(correction)
+    await expect(row).toContainText(i === 3 ? 'needs review' : 'Invalid format')
+  }
+  await expect(page.getByText(/does not verify registration with MCA/)).toHaveCount(1)
+  await rows(page).nth(2).getByRole('button', { name: /View details/ }).click()
+  await expect(rows(page).nth(2)).toContainText('019786')
+  await expect(rows(page).nth(2)).not.toContainText(/unverified|registration status/i)
+})
+
+test('duplicates keep local warnings and errors across pages and reset after editing', async ({ page }) => {
+  const invalid = 'AAA_1234'
+  const warning = 'U12345ZZ2020PTC123456'
+  await submit(page, [cin, '', invalid, warning, ...Array(45).fill(llp), invalid, warning, cin.toLowerCase()].join('\n'))
+  await expect(page.getByRole('status')).toHaveText('51 checked. 2 valid, 1 invalid, 1 need review, 47 duplicates.')
+  const next = page.getByRole('button', { name: 'Next' })
+  await next.press('Enter')
+  await expect(rows(page).nth(23)).toContainText('Duplicate of line 3')
+  await expect(rows(page).nth(23)).toContainText('hyphen (-) on line 50')
+  await expect(rows(page).last()).toContainText('Duplicate of line 4')
+  await expect(rows(page).last()).toContainText('state code ZZ on line 51')
+  await next.press('Enter')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toContainText('Line 52')
+  await expect(rows(page)).toContainText('Duplicate of line 1')
+  await submit(page, cin)
+  await expect(page.getByRole('status')).toContainText('1 valid, 0 invalid, 0 need review, 0 duplicates')
+  await page.getByRole('button', { name: 'Clear' }).click()
+  await expect(page.getByRole('status')).toBeEmpty()
+  await submit(page, llp)
+  await expect(rows(page)).not.toContainText('Duplicate')
+})
+
+test('dynamic resizing keeps duplicate feedback and expanded results readable', async ({ page }) => {
+  await submit(page, [...acceptance, mixed[4], 'X'.repeat(100000), ...Array(14).fill(llp)].join('\n'))
+  await rows(page).nth(2).getByRole('button', { name: /View details/ }).press('Enter')
+  const sizes = [[320,568],[360,640],[375,667],[390,844],[412,915],[430,932],[568,320],[844,390],
+    [768,1024],[820,1180],[1024,768],[1280,720],[1366,768],[1440,900],[1536,864],[1920,1080]] as const
+  const edges = [365,480,760,1100].flatMap(n => [n-1,n,n+1].map(w => [w,800] as const))
+  for (const [width, height] of [...sizes, ...edges]) {
+    await page.setViewportSize({ width, height })
+    const problems = await page.evaluate(() => {
+      const selectors = '.counts span, .badge, .messages p, button, nav, .identifier, .profile, .segments li'
+      const elements = [...document.querySelectorAll<HTMLElement>(selectors)].filter(el => el.offsetWidth)
+      return elements.filter(el => {
+        const box = el.getBoundingClientRect()
+        return box.left < -1 || box.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 ||
+          el.scrollHeight > el.clientHeight + 1 || (el.matches('button') && box.height < 44)
+      }).map(el => el.outerHTML.slice(0, 80))
+    })
+    expect(problems, String(width)).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.addStyleTag({ content: ':root {font-size: 125%}' })
+  await expect(page.getByText('Duplicate of line 1', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const audit = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']).analyze()
+  expect(audit.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
 })

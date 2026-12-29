@@ -12,7 +12,7 @@ function render(text: string) {
 test('renders the three outcomes, physical lines and actionable feedback', () => {
   const html = render('L17110MH1973PLC019786\n\nAAA1234\nU12345ZZ2020PTC123456')
   for (const label of ['Valid format', 'Invalid format', 'Format valid — needs review',
-    'Maharashtra', 'Missing LLPIN hyphen', 'Unrecognised jurisdiction', 'Line 4']) {
+    'Maharashtra', 'Add a hyphen', 'The state code ZZ', 'Line 4']) {
     expect(html).toContain(label)
   }
   expect(html).not.toContain('Line 2')
@@ -29,7 +29,8 @@ test('escapes markup and defers the full text of long entries', () => {
 test('the first page limits rows while the summary includes all entries', () => {
   const html = render('AAA-0001\n'.repeat(26))
   expect(html.match(/<tbody>/g)).toHaveLength(25)
-  expect(html).toContain('26 Valid')
+  expect(html).toContain('1 Valid')
+  expect(html).toContain('25 Duplicates')
   expect(html).toContain('1–25 of 26')
   expect(html).toContain('Next')
 })
@@ -37,9 +38,9 @@ test('the first page limits rows while the summary includes all entries', () => 
 test('company profile preserves codes and separates registration from format', () => {
   const html = render(' l85110ka1981plc013115 ')
   for (const value of ['Company details', 'L85110KA1981PLC013115', 'Copy CIN', 'Valid format',
-    'Registration status unverified', 'Public limited company (PLC)', 'Karnataka (KA)',
+    'Public limited company (PLC)', 'Karnataka (KA)',
     '>85110<', '>013115<', 'local reference tables']) expect(html).toContain(value)
-  expect(html).not.toMatch(/government|Active|Infosys|health|snapshot|View details/i)
+  expect(html).not.toMatch(/unverified|government|Active|Infosys|health|snapshot|View details/i)
 })
 
 test.each(['GOI', 'SGC'])('government classification %s is limited to the encoded type', code => {
@@ -56,14 +57,14 @@ test('unknown labels retain raw codes with warnings', () => {
 
 test('LLP profile only decodes the series and serial', () => {
   const html = render('abc-0007')
-  for (const label of ['LLP details', 'Copy LLPIN', '>ABC<', '>0007<', 'Registration status unverified'])
+  for (const label of ['LLP details', 'Copy LLPIN', '>ABC<', '>0007<'])
     expect(html).toContain(label)
-  expect(html).not.toMatch(/<dt>(Listing|Company|State|Industry|Incorporation)/)
+  expect(html).not.toMatch(/unverified|<dt>(Listing|Company|State|Industry|Incorporation)/)
 })
 
 test('invalid entries retain specific errors without offering a profile or copy', () => {
   const html = render('AAA1234')
-  expect(html).toContain('Missing LLPIN hyphen')
+  expect(html).toContain('Add a hyphen')
   expect(html).not.toMatch(/Copy|View details|LLP details/)
 })
 

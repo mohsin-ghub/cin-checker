@@ -86,7 +86,7 @@ test('10,000 mixed entries have complete, ordered pages and accurate totals', as
   await page.getByRole('textbox').focus()
   await paste(page, lines.join('\n'))
   await page.getByRole('button', { name: 'Check identifiers' }).click()
-  await expect(page.getByRole('status')).toHaveText('10000 checked. 5000 valid, 2500 invalid, 2500 need review.')
+  await expect(page.getByRole('status')).toHaveText('10000 checked. 5000 valid, 2500 invalid, 2500 need review, 0 duplicates.')
   const next = page.getByRole('button', { name: 'Next' })
   for (let start = 0; start < lines.length; start += 25) {
     if (start) await next.press('Enter')

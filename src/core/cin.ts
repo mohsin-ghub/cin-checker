@@ -1,3 +1,4 @@
+import { digitHint } from './feedback.ts'
 import { classifications, jurisdictions, listing, provisional } from './reference.ts'
 import type { Company } from './types.ts'
 
@@ -13,33 +14,33 @@ export function readCin(value: string, year: number, errors: string[], warnings:
   const jurisdiction = jurisdictions[jurisdictionCode] ?? provisional[jurisdictionCode]
   const companyType = classifications[classificationCode]
 
-  if (!listingStatus) errors.push('Position 1 must be L (listed) or U (unlisted).')
+  if (!listingStatus) errors.push('The CIN on line {line} must begin with L or U.')
   if (!/^[0-9]{5}$/.test(industryCode)) {
-    errors.push('Industry code (positions 2–6) must contain five digits.')
+    errors.push('The industry code on line {line} must contain five digits.' + digitHint(industryCode))
   }
   if (!/^[A-Z]{2}$/.test(jurisdictionCode)) {
-    errors.push('Jurisdiction (positions 7–8) must contain two letters.')
+    errors.push('The state code on line {line} must contain two letters.')
   } else if (!jurisdiction) {
-    warnings.push(`Unrecognised jurisdiction code "${jurisdictionCode}" at positions 7–8.`)
+    warnings.push(`The state code ${jurisdictionCode} on line {line} is not recognized. Please check it.`)
   } else if (provisional[jurisdictionCode]) {
-    warnings.push(`Jurisdiction mapping ${jurisdictionCode} to ${jurisdiction} is provisional.`)
+    warnings.push(`The state code ${jurisdictionCode} on line {line} is provisional. Check that it means ${jurisdiction}.`)
   }
   if (!/^[0-9]{4}$/.test(incorporationYear)) {
-    errors.push('Incorporation year (positions 9–12) must contain four digits.')
+    errors.push('The incorporation year on line {line} must contain four digits.' + digitHint(incorporationYear))
   } else if (incorporationYear === '0000') {
-    errors.push('Incorporation year cannot be 0000.')
+    errors.push('The incorporation year on line {line} cannot be 0000. Check the year.')
   } else if (Number(incorporationYear) > year) {
-    errors.push(`Incorporation year cannot be later than ${year}.`)
+    errors.push(`The incorporation year on line {line} cannot be in the future. Enter ${year} or earlier.`)
   }
   if (!/^[A-Z]{3}$/.test(classificationCode)) {
-    errors.push('Company classification (positions 13–15) must contain three letters.')
+    errors.push('The company type code on line {line} must contain three letters.')
   } else if (!companyType) {
-    warnings.push(`Unrecognised company classification "${classificationCode}" at positions 13–15.`)
+    warnings.push(`The company type code ${classificationCode} on line {line} is not recognized. Please check it.`)
   } else if (classificationCode === 'FLC') {
-    warnings.push('FLC has conflicting official definitions for foreign ownership and financial leasing.')
+    warnings.push('FLC has conflicting definitions. Check the company type on line {line} against its records.')
   }
   if (!/^[0-9]{6}$/.test(registrationNumber)) {
-    errors.push('Registration number (positions 16–21) must contain six digits.')
+    errors.push('The registration number on line {line} must contain six digits.' + digitHint(registrationNumber))
   }
 
   return {

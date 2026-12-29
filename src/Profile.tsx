@@ -52,7 +52,6 @@ export function Profile({ details, single }: { details: Known, single?: Result }
     <div className="profileHeading">
       <h3>{details.entity} details</h3>
       {single && <Badge status={single.status} />}
-      <span>Registration status unverified</span>
     </div>
     {single && <div className="idBar"><bdi>{single.normalized}</bdi><Copy result={single} /></div>}
     <dl>
@@ -72,6 +71,6 @@ export function Profile({ details, single }: { details: Known, single?: Result }
     <p>{company
       ? 'Decoded from the CIN using local reference tables. Industry codes vary by classification version and may not reflect current operations.'
       : 'Decoded from the LLPIN. State, incorporation year and industry require LLP records. Listing and company type don’t apply.'}
-      {' '}Check MCA records for the registered name, address and current status.</p>
+    </p>
   </section>
 }

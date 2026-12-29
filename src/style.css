@@ -73,6 +73,8 @@ code { font: .94rem var(--mono); color: #304a74 }
 .results h2 { font-size: 1.4rem; scroll-margin-top: 20px }
 .counts { margin-left: auto; font-size: .9rem; flex-wrap: wrap }
 .counts span, .badge { font-weight: 600; padding: 5px 10px; border-radius: 7px; gap: 6px }
+.duplicate { color: #394d68; --tint: #e8edf5 }
+.badge.duplicate { display: flex; margin-bottom: 8px }
 .valid { color: #04734f; --tint: #e5f8ef }
 .invalid { color: #ae2727; --tint: #fff0f0 }
 .review { color: #8c450b; --tint: #fff4d6 }
@@ -129,12 +131,13 @@ nav { width: 100%; font-size: .9rem }
   .guide > div, .guide > div + div { border: none; padding: 0 6px }
   .counts { margin: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; font-size: .83rem }
   .counts span { padding: 6px }
+  .counts span:first-child { grid-column: 1/-1 }
   nav button { padding-inline: 9px }
 }
 @media (max-width: 365px) {
   h1 { font-size: 1.32rem }
   .sample svg, .primary svg { display: none }
-  .counts { grid-template-columns: auto 1fr; gap: 5px }
+  .counts { gap: 5px }
   nav { flex-wrap: wrap; font-size: .8rem }
 }
 
@@ -151,7 +154,7 @@ button.copy { display: grid; color: #0f766e }
 .solo thead { display: none }
 .results:has(.solo), .education { max-width: 856px; margin-inline: auto }
 .solo .single { border: none; padding: 22px 26px }
-.line, .profile p, .profileHeading > span:last-child, .profile dt { color: var(--muted); font-size: .875rem }
+.line, .profile p, .profile dt { color: var(--muted); font-size: .875rem }
 .profileHeading { gap: 12px; margin-top: 4px }
 .profileHeading .badge { margin: 0 }
 .profile h3 { font-size: 1.22rem; color: #0f172a; margin: 0 }

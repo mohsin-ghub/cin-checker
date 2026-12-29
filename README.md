@@ -25,8 +25,16 @@ Paste one identifier per line and select **Check identifiers** or press **Ctrl/�
 | --- | --- | --- |
 | `L17110MH1973PLC019786` | Valid format | Company · Listed · Maharashtra · 1973 · Public limited company |
 | `AAA-1234` | Valid format | LLP · State and year are absent. Listing and company type do not apply. |
-| `AAA1234` | Invalid format | Missing hyphen after the third letter. Expected `AAA-1234`. |
-| `U12345ZZ2020PTC123456` | Format valid — needs review | Unrecognised jurisdiction `ZZ` · Unlisted private limited company · 2020 |
+| `AAA1234` | Invalid format | Add a hyphen after the first three letters on line 3. Example: AAA-1234. |
+| `U12345ZZ2020PTC123456` | Format valid — needs review | The state code ZZ on line 4 is not recognized. Please check it. |
+
+### Duplicates and corrections
+
+**Total checked = Valid + Invalid + Needs review + Duplicates.** The first occurrence counts toward its format category. Each later match counts only as a duplicate. All rows keep their format badge, details and any corrections. A duplicate points to the first physical line, even across pages. Blank lines still count for line numbering.
+
+For example, enter `AAA-1234`, ` aaa-1234 ` and `AAA1234` on separate lines. The summary shows three checked, one valid, one invalid and one duplicate. The second entry matches line 1. The third needs a hyphen. Internal spaces and punctuation remain significant. Each check starts fresh.
+
+Corrections name the input line and describe what to change. For example, `AAA-1234,` on line 6 gives “Remove the comma (,) at the end of the identifier on line 6.” The checker never replaces lookalike letters and digits automatically. The form explains the MCA verification limit once, without repeating a registration label on each profile.
 
 ![Desktop results for a synthetic batch with valid, invalid and uncertain entries](docs/images/mixed-desktop.png)
 
@@ -83,7 +91,10 @@ Historical jurisdiction codes are preserved. Coverage is incomplete. See [refere
 ```mermaid
 flowchart TD
     A[One entry per line] --> B[Normalize each nonblank line]
-    B --> C{Detect identifier}
+    B --> I{First occurrence in batch?}
+    I -->|Yes| C{Detect identifier}
+    I -->|No| J[Reuse diagnosis and reference first line]
+    J --> G
     C -->|CIN| D[Check company fields]
     R[Local reference tables] --> D
     C -->|LLPIN| E[Check series, hyphen and serial]
@@ -96,11 +107,11 @@ flowchart TD
 
 The checks use fixed field positions and local tables, so a backend and database would add no information. Identifiers stay in browser memory. The app neither sends them over the network nor stores a persistent history.
 
-- [src/core/](src/core/) contains the independent TypeScript engine, reference data, result types and tests. `validateBatch` accepts text and an optional reference year. It returns each line's original and normalized text, status, details, errors and warnings, plus totals for the batch.
+- [src/core/](src/core/) contains the independent TypeScript engine, reference data, result types and tests. `validateBatch` accepts text and an optional reference year. It returns each line's original and normalized text, format status, optional `duplicateOf` line, details, errors and warnings, plus totals for the batch.
 - [App.tsx](src/App.tsx) controls input and submission. [Results.tsx](src/Results.tsx) renders the summary and rows with React and React DOM. [CSS](src/style.css) stacks fields on narrow screens. Labels, keyboard controls, announced totals and text statuses support accessible use.
 - [e2e/](e2e/) exercises the built app. [bench/](bench/) measures the engine separately.
 
-Validation takes approximately linear time in the input size. Code lookups are direct and totals accumulate as each line is checked. The full batch stays in memory, but React renders only 25 results per page. Large pastes can still take time on the browser's main thread.
+Validation takes approximately linear time in the input size. A batch-local Map stores each normalized value’s first line and diagnosis. Code lookups are direct and totals accumulate as each line is checked. The full batch stays in memory, but React renders only 25 results per page. Large pastes can still take time on the browser's main thread.
 
 ## Verification
 
@@ -118,7 +129,7 @@ Chromium, Firefox and WebKit cover validation, responsive layouts, keyboard inte
 
 Use `npm run check` for checks through the build or `npm run test:e2e` to rebuild and run just the browser suite. [Profile.tsx](src/Profile.tsx) presents validated data and handles per-row clipboard feedback. [Education.tsx](src/Education.tsx) reads shared labels. Tests include native Chromium clipboard reads on desktop and touch emulation, controlled permission failures, independent duplicate rows, tab navigation and axe checks. No additional configuration, account, API key or service is required.
 
-The separate Node.js benchmark reports median validation times for mixed batches and one long malformed line. It excludes browser interaction and rendering. Timings depend on the machine.
+The separate Node.js benchmark reports median validation times for mixed batches, 10,000 identical and distinct entries, and one long malformed line. Run `npm test -- src/core/mutations.test.ts` for deterministic edits and duplicate checks. Browser tests verify both acceptance batches, including exact messages, live resizing and duplicates across pages. It excludes browser interaction and rendering. Timings depend on the machine.
 
 ## AI collaboration
 

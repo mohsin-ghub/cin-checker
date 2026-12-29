@@ -16,7 +16,7 @@ function FullInput({ original }: { original: string }) {
 
 function Row({ result, single }: { result: Result, single: boolean }) {
   const [open, setOpen] = useState(false)
-  const { details, status, normalized, original, errors, warnings, line } = result
+  const { details, status, normalized, original, errors, warnings, line, duplicateOf } = result
   const company = details.entity === 'Company' ? details : undefined
   const llp = details.entity === 'LLP'
   const display = status === 'invalid' ? original : normalized
@@ -37,7 +37,10 @@ function Row({ result, single }: { result: Result, single: boolean }) {
           </button>
         </div>}
       </td>
-      <td><Badge status={status} /></td>
+      <td aria-describedby={messages.length ? `feedback-${line}` : undefined}>
+        {duplicateOf && <span className="badge duplicate">Duplicate of line {duplicateOf}</span>}
+        <Badge status={status} />
+      </td>
       <td data-label="Entity">{details.entity}</td>
       {llp ? <td colSpan={4} className="note">State and year aren’t encoded. Listing and company type don’t apply.</td> :
         !company || status === 'invalid' ? <td colSpan={4} className="note">Details unavailable</td> : <>
@@ -47,7 +50,7 @@ function Row({ result, single }: { result: Result, single: boolean }) {
           <td data-label="Company type">{company.companyType ?? company.classificationCode}</td>
         </>}
     </tr>}
-    {messages.length > 0 && <tr><td colSpan={8} className="messages">
+    {messages.length > 0 && <tr><td colSpan={8} className="messages" id={`feedback-${line}`}>
       {messages.map((message, index) => {
         const kind = index < errors.length ? 'invalid' : 'review'
         return <p key={message} className={kind}><Icon name={kind} />{message}</p>
@@ -81,6 +84,7 @@ export function Results({ batch, start, onPage }: ResultsProps) {
       <span className="valid"><Icon name="valid" />{summary.valid} Valid</span>
       <span className="invalid"><Icon name="invalid" />{summary.invalid} Invalid</span>
       <span className="review"><Icon name="review" />{summary.review} Needs review</span>
+      <span className="duplicate"><Icon name="duplicate" />{summary.duplicates} Duplicates</span>
     </div>
     <table className={summary.total === 1 && results[0]?.status !== 'invalid' ? 'solo' : undefined} aria-label="Identifier check results">
       <thead><tr>{headings.map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>

@@ -86,11 +86,11 @@ describe('CIN', () => {
     expect(result.warnings).toEqual([expect.stringContaining('ZZ'), expect.stringContaining('XYZ')])
   })
   test.each([
-    ['X17110MH1973PLC019786', /Position 1/], ['117110MH1973PLC019786', /Position 1/],
-    ['L1711OMH1973PLC019786', /Industry/], ['L17110M11973PLC019786', /Jurisdiction/],
+    ['X17110MH1973PLC019786', /must begin with L or U/], ['117110MH1973PLC019786', /must begin with L or U/],
+    ['L1711OMH1973PLC019786', /industry code/], ['L17110M11973PLC019786', /state code/],
     ['L17110MH19A3PLC019786', /year/], ['L17110MH0000PLC019786', /0000/],
-    ['L17110MH2027PLC019786', /later than 2026/], ['L17110MH1973P1C019786', /classification/],
-    ['L17110MH1973PLC01978I', /Registration/], ['L1711MH1973PLC019786', /21.*20/],
+    ['L17110MH2027PLC019786', /future.*2026/], ['L17110MH1973P1C019786', /company type code/],
+    ['L17110MH1973PLC01978I', /registration number/], ['L1711MH1973PLC019786', /21.*20/],
     [sample + '0', /21.*22/],
   ] as const)('specific error for %s', (input, reason) => {
     expect(check(input)).toMatchObject({ status: 'invalid', errors: [expect.stringMatching(reason)], warnings: [] })
@@ -125,10 +125,10 @@ describe('LLPIN', () => {
     expect(check('AAC-' + serial)).toMatchObject({ status: 'valid', details: { series: 'AAC', serial } })
   })
   test.each([
-    ['AAA1234', /Missing.*AAA-1234/], ['AAA/1234', /hyphen/], ['AAA–1234', /hyphen/],
+    ['AAA1234', /Add a hyphen.*AAA-1234/], ['AAA/1234', /hyphen/], ['AAA–1234', /hyphen/],
     ['AAA‑1234', /hyphen/], ['AAA—1234', /hyphen/], ['AAA−1234', /hyphen/],
     ['AA-1234', /three letters/], ['AAAA-1234', /three letters/], ['AA-12345', /before the hyphen/],
-    ['AAA-123', /8 characters.*four digits/], ['AAA-12345', /8 characters.*four digits/],
+    ['AAA-123', /four digits after the hyphen/], ['AAA-12345', /four digits after the hyphen/],
     ['AA1-1234', /three letters/], ['AAA-123O', /four digits/], ['AAA--1234', /hyphen/],
   ] as const)('explains %s', (input, reason) => {
     expect(check(input)).toMatchObject({ status: 'invalid', errors: [expect.stringMatching(reason)] })
@@ -137,7 +137,7 @@ describe('LLPIN', () => {
 
 describe('Normalization', () => {
   test('points to the inserted space rather than guessing shifted fields', () => {
-    expect(check('L17110 MH1973PLC019786').errors).toEqual(['Remove internal whitespace at position 7.'])
+    expect(check('L17110 MH1973PLC019786').errors).toEqual(['Remove the extra space inside the identifier on line 1.'])
   })
   test('preserves original spaces and case', () => {
     const original = ' \t l17110mH1973Plc019786\u00a0'
@@ -151,13 +151,13 @@ describe('Normalization', () => {
     })
   test.each(['AAA-1234 BBB-5678', sample + ',AAA-1234', 'AAA-1234\t' + sample, sample + sample])(
     'detects two identifiers in %s', input => {
-      expect(check(input).errors).toEqual([expect.stringContaining('one identifier per line')])
+      expect(check(input).errors).toEqual([expect.stringContaining('each CIN or LLPIN on a separate line')])
     })
 })
 
 describe('Batch', () => {
   test.each(['', '  \t\r\n \n'])('empty %j', input => {
-    expect(validateBatch(input)).toEqual({ results: [], summary: { total: 0, valid: 0, invalid: 0, review: 0 } })
+    expect(validateBatch(input)).toEqual({ results: [], summary: { total: 0, valid: 0, invalid: 0, review: 0, duplicates: 0 } })
   })
   test('physical lines, order, duplicates and exclusive counts', () => {
     const batch = validateBatch('\nAaA-1234\r\n \rBAD\rAaA-1234\nU12345ZZ2020XYZ123456\nU12345ZZ0000XYZ123456', 2026)
@@ -165,11 +165,11 @@ describe('Batch', () => {
       [2, 'AAA-1234', 'valid'], [4, 'BAD', 'invalid'], [5, 'AAA-1234', 'valid'],
       [6, 'U12345ZZ2020XYZ123456', 'review'], [7, 'U12345ZZ0000XYZ123456', 'invalid'],
     ])
-    expect(batch.summary).toEqual({ total: 5, valid: 2, invalid: 2, review: 1 })
+    expect(batch.summary).toEqual({ total: 5, valid: 1, invalid: 2, review: 1, duplicates: 1 })
   })
   test('10,000 rows', () => {
     expect(validateBatch((sample + '\nAAA-0000\n???\nU12345ZZ2020PTC123456\n').repeat(2500), 2026).summary)
-      .toEqual({ total: 10000, valid: 5000, invalid: 2500, review: 2500 })
+      .toEqual({ total: 10000, valid: 2, invalid: 1, review: 1, duplicates: 9996 })
   })
   test('100k characters do not interrupt the next line', () => {
     const { results } = validateBatch('x'.repeat(100000) + '\nAAA-1234')
@@ -189,9 +189,9 @@ describe('Robustness', () => {
     const mistakes = ['AAA-1234;BBB-4567', 'abc@example.com', 'AA1-1234', 'AA\u00a0A-1234',
       'AAA-12O4', 'AAA-1234,', 'AAA-1234💡', 'U12345MH2020GO1000001', 'AAA\u200b-1234']
     const batch = validateBatch(['\t' + sample, ...mistakes, 'aaa-1234\t'].join('\r\n\n\n'))
-    expect(batch.summary).toEqual({ total: 11, valid: 2, invalid: 9, review: 0 })
+    expect(batch.summary).toEqual({ total: 11, valid: 2, invalid: 9, review: 0, duplicates: 0 })
     expect(batch.results.slice(1, -1).map(row => row.original)).toEqual(mistakes)
-    expect(batch.results[1]?.errors).toEqual(['Enter one identifier per line.'])
+    expect(batch.results[1]?.errors).toEqual(['Line 4 contains multiple identifiers. Enter each CIN or LLPIN on a separate line.'])
     expect(batch.results.at(-1)).toMatchObject({ line: 31, normalized: 'AAA-1234', status: 'valid' })
   })
   test('punctuation does not mask independent issues in an aligned CIN', () => {
