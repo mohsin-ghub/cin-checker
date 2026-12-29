@@ -77,25 +77,19 @@ The **Understanding CIN & LLPIN** guide is available before and after a check. S
 
 ```mermaid
 flowchart TD
-    A[Input lines] --> B[Preserve line numbers and normalize]
-    B --> C{Seen in this batch?}
-    C -->|Yes| D[Reuse diagnosis and link to first line]
-    C -->|No| E{Detect format}
-    E -->|CIN| F[Check company fields and year]
-    E -->|LLPIN| G[Check letters, hyphen and digits]
-    E -->|Other| H[Explain the expected formats]
-    R[Local reference tables] --> F
-    R --> I[Educational tabs]
-    D --> J[Structured rows and exclusive counts]
-    F --> J
-    G --> J
-    H --> J
-    J --> K[Render up to 25 rows and requested profiles]
+    A["Enter one or more CINs or LLPINs"] --> B["Clean input and detect duplicates"]
+    B --> C["Identify each entry as a CIN or LLPIN"]
+    C --> D{"Is the format valid?"}
+    D -->|Yes| E["Extract available information"]
+    D -->|No| F["Identify errors and suggest corrections"]
+    E --> G["Display results and summary"]
+    F --> G
 ```
 
-[validateBatch](src/core/validate.ts) runs independently of React. A batch-local Map stores the first line and diagnosis for each normalized identifier. Direct reference lookups and a single pass over the lines keep processing approximately linear in input size. The browser holds the full batch in memory. Pagination limits rendering work, though very large pastes can still occupy the main thread.
-
-[App](src/App.tsx) manages input, submission and pagination. [Results](src/Results.tsx) displays summaries and feedback. [Profiles](src/Profile.tsx) provide decoded details and clipboard actions. The [guide](src/Education.tsx) shares the validator's reference labels.
+- [Validation](src/core/validate.ts) runs entirely in your browser. No backend, database or external API is required.
+- The checker trims extra spaces at the start and end of each line and ignores letter case. Each duplicate keeps its original line number and points to the first match.
+- [Reference tables](src/core/reference.ts) translate CIN codes into details such as the state and company type. Unrecognized codes can trigger **Needs review** even when the format is valid.
+- Invalid entries show what to fix and where. For example, `AAA1234` needs a hyphen after the first three letters.
 
 ## Privacy and limits
 
